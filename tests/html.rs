@@ -47,20 +47,20 @@ fn test_self_closing_tags() {
 
 #[test]
 fn test_flags() {
-    let res = div().flag("x-my-cool-flag").spellcheck().render();
-    assert_eq!("<div x-my-cool-flag spellcheck></div>", res);
+    let res = div().attr("x-my-cool-flag", true).spellcheck(true).render();
+    assert_eq!("<div x-my-cool-flag spellcheck=\"true\"></div>", res);
 }
 
 #[test]
 fn test_data_attributes() {
-    let res = div().data("name", "lira").data("LANG", "Rust").render();
+    let res = div().data("name", "lira").data("lang", "Rust").render();
     assert_eq!("<div data-name=\"lira\" data-lang=\"Rust\"></div>", res);
 }
 
 #[test]
 fn test_empty_class_and_id() {
     let res = div().class("").id("").render();
-    assert_eq!("<div class=\"\" id=\"\"></div>", res);
+    assert_eq!("<div id=\"\"></div>", res);
 }
 
 #[test]
@@ -118,18 +118,6 @@ fn test_weird_unicode_in_text() {
 }
 
 #[test]
-fn test_data_attribute_case_normalization() {
-    let res = div().data("UserName", "Admin").render();
-    assert_eq!("<div data-username=\"Admin\"></div>", res);
-}
-
-#[test]
-fn test_flag_with_unsafe_chars() {
-    let res = div().flag("onload=alert(1)").render();
-    assert_eq!("<div onload=alert(1)></div>", res);
-}
-
-#[test]
 fn test_closed_node_appends_correctly() {
     // text() after child() should append inside <div>...</div>
     let res = div().child(span().text("one")).text("two").render();
@@ -144,36 +132,15 @@ fn test_open_child_close_behavior() {
 }
 
 #[test]
-fn test_attribute_name_lowercase() {
-    let res = div().attr("DaTa-NaMe", "Bob").render();
-    assert_eq!("<div data-name=\"Bob\"></div>", res);
-}
-
-#[test]
 fn test_attribute_value_escaping() {
     let res = div().attr("title", "5 > 3 & 2 < 4").render();
     assert_eq!("<div title=\"5 &gt; 3 &amp; 2 &lt; 4\"></div>", res);
 }
 
 #[test]
-fn test_flag_normalization() {
-    let res = div().flag("DaTa-Flag").render();
-    assert_eq!("<div data-flag></div>", res);
-}
-
-#[test]
 fn test_void_node_has_no_closing_tag() {
     let res = img().render();
     assert!(!res.contains("</img>"));
-}
-
-#[test]
-fn test_escape_unicode_preserved() {
-    let mut buf = Vec::with_capacity(128);
-    write_escaped(&mut buf, "💡 < λ & > 😊");
-
-    let res = String::from_utf8(buf).expect("Invalid UTF-8");
-    assert_eq!("💡 &lt; λ &amp; &gt; 😊", res);
 }
 
 #[test]
@@ -185,13 +152,15 @@ fn test_weird_attribute_name() {
 #[test]
 fn test_global_boolean_attributes() {
     let res = div()
-        .draggable()
-        .autofocus()
-        .contenteditable()
-        .hidden()
+        .draggable(true)
+        .autofocus(true)
+        .contenteditable(false)
+        .hidden(true)
+        .inert(false)
+        .translate(Translate::No)
         .render();
     assert_eq!(
-        "<div draggable autofocus contenteditable hidden></div>",
+        "<div draggable=\"true\" autofocus contenteditable=\"false\" hidden translate=\"no\"></div>",
         res
     );
 }
@@ -205,7 +174,7 @@ fn test_global_value_attributes() {
         .lang("en")
         .title("tooltip")
         .tabindex(5)
-        .autocapitalize("words")
+        .autocapitalize(AutoCapitalize::Words)
         .render();
 
     assert_eq!(
@@ -237,10 +206,10 @@ fn test_src_attribute() {
 
 #[test]
 fn test_input_types() {
-    let res = input().input_type(InputType::Text).render();
+    let res = input().type_(InputType::Text).render();
     assert_eq!("<input type=\"text\" />", res);
 
-    let res = input().input_type(InputType::Email).render();
+    let res = input().type_(InputType::Email).render();
     assert_eq!("<input type=\"email\" />", res);
 }
 
@@ -259,10 +228,10 @@ fn test_form_attributes() {
         .action("/submit")
         .method(FormMethod::Post)
         .accept_charset("UTF-8")
-        .autocomplete(true)
+        .autocomplete("on")
         .render();
     assert_eq!(
-        "<form action=\"/submit\" method=\"POST\" accept-charset=\"UTF-8\" autocomplete=\"on\"></form>",
+        "<form action=\"/submit\" method=\"post\" accept-charset=\"UTF-8\" autocomplete=\"on\"></form>",
         res
     );
 }
@@ -272,10 +241,10 @@ fn test_input_attributes() {
     let res = input()
         .name("username")
         .value("bob")
-        .checked()
+        .checked(true)
         .accept("image/*")
-        .capture()
-        .autocomplete(false)
+        .capture(true)
+        .autocomplete("off")
         .render();
 
     assert_eq!(
@@ -287,10 +256,10 @@ fn test_input_attributes() {
 #[test]
 fn test_button_attributes() {
     let res = button()
-        .type_("submit")
+        .type_(ButtonType::Submit)
         .name("btn")
         .value("Go")
-        .disabled()
+        .disabled(true)
         .render();
 
     assert_eq!(
@@ -303,15 +272,15 @@ fn test_button_attributes() {
 fn test_textarea_attributes() {
     let res = textarea()
         .name("msg")
-        .value("hello")
         .rows(4)
         .cols(20)
-        .disabled()
-        .autocomplete(true)
+        .disabled(true)
+        .autocomplete("on")
+        .text("hello")
         .render();
 
     assert_eq!(
-        "<textarea name=\"msg\" value=\"hello\" rows=\"4\" cols=\"20\" disabled autocomplete=\"on\"></textarea>",
+        "<textarea name=\"msg\" rows=\"4\" cols=\"20\" disabled autocomplete=\"on\">hello</textarea>",
         res
     );
 }
@@ -320,10 +289,10 @@ fn test_textarea_attributes() {
 fn test_select_and_option() {
     let res = select()
         .name("choices")
-        .disabled()
-        .multiple()
-        .autocomplete(false)
-        .child(option().value("1").selected().text("One"))
+        .disabled(true)
+        .multiple(true)
+        .autocomplete("off")
+        .child(option().value("1").selected(true).text("One"))
         .child(option().value("2").text("Two"))
         .render();
 
@@ -335,10 +304,13 @@ fn test_select_and_option() {
 
 #[test]
 fn test_details_and_dialog_open() {
-    let res = details().open().child(summary().text("Click me")).render();
+    let res = details()
+        .open(true)
+        .child(summary().text("Click me"))
+        .render();
     assert_eq!("<details open><summary>Click me</summary></details>", res);
 
-    let res = dialog().open().text("Hello").render();
+    let res = dialog().open(true).text("Hello").render();
     assert_eq!("<dialog open>Hello</dialog>", res);
 }
 
@@ -352,7 +324,7 @@ fn test_hr_void_element() {
 fn test_javascript_script() {
     let res = script()
         .type_("module")
-        .raw("import Something from 'library';\nSomething.doSomething();\n")
+        .js("import Something from 'library';\nSomething.doSomething();\n")
         .render();
     assert_eq!(
         "<script type=\"module\">import Something from 'library';\nSomething.doSomething();\n</script>",
@@ -361,24 +333,10 @@ fn test_javascript_script() {
 }
 
 #[test]
-fn test_manually_closing_element() {
-    let mut elem = div().class("root").close();
-
-    for i in [1, 2, 3, 4, 5] {
-        elem = elem.child(div().text(i.to_string()));
-    }
-
-    assert_eq!(
-        "<div class=\"root\"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div></div>",
-        elem.render()
-    );
-}
-
-#[test]
 fn test_children_func() {
     let res = div()
         .class("root")
-        .children([1, 2, 3, 4, 5], |item| div().text(item.to_string()))
+        .children([1, 2, 3, 4, 5].map(|item| div().text(item.to_string())))
         .render();
 
     assert_eq!(
@@ -391,17 +349,11 @@ fn test_children_func() {
 fn test_map() {
     let res = div()
         .class("root")
-        .children([1, 2, 3, 4, 5], |item| {
+        .children([1, 2, 3, 4, 5].map(|item| {
             div()
-                .map(|n| {
-                    if item % 2 == 0 {
-                        n.class("even")
-                    } else {
-                        n.class("odd")
-                    }
-                })
+                .class(if item % 2 == 0 { "even" } else { "odd" })
                 .text(item.to_string())
-        })
+        }))
         .render();
 
     assert_eq!(
@@ -411,14 +363,14 @@ fn test_map() {
 }
 
 #[test]
-fn test_map_when() {
+fn test_optional_attribute() {
     let res = div()
         .class("root")
-        .children([1, 2, 3, 4, 5], |item| {
+        .children([1, 2, 3, 4, 5].map(|item| {
             div()
-                .map_when(item % 2 == 0, |n| n.class("even"))
+                .class((item % 2 == 0).then_some("even"))
                 .text(item.to_string())
-        })
+        }))
         .render();
 
     assert_eq!(
@@ -428,15 +380,9 @@ fn test_map_when() {
 }
 
 #[test]
-fn test_into_string() {
-    let res: String = div().text("Hello, World").into();
-    assert_eq!("<div>Hello, World</div>", res);
-}
-
-#[test]
 fn test_layout_wrapping() {
     let layout = |content| div().id("layout").child(content);
-    let res = div().text("Content").map(|n| layout(n)).render();
+    let res = div().text("Content").map(layout).render();
     assert_eq!("<div id=\"layout\"><div>Content</div></div>", res);
 }
 
@@ -496,4 +442,342 @@ fn test_mixed_table_and_ul() {
         "<div><table><tr><td>Menu</td></tr></table><ul><li>Home</li><li>About</li></ul></div>",
         res
     );
+}
+
+#[test]
+#[should_panic(expected = "invalid attribute name")]
+fn test_invalid_attribute_name_is_rejected() {
+    let name: &'static str = Box::leak("x onmouseover".to_owned().into_boxed_str());
+    let _ = div().attr(name, "alert(1)");
+}
+
+#[test]
+#[should_panic(expected = "invalid attribute key")]
+fn test_invalid_data_key_is_rejected() {
+    let key: &'static str = Box::leak("x\"y".to_owned().into_boxed_str());
+    let _ = div().data(key, "v");
+}
+
+#[test]
+fn test_attribute_values() {
+    let res = div()
+        .attr("hx-post", "/counter")
+        .attr("x-show", true)
+        .attr("x-hide", false)
+        .attr("x-maybe", None::<&str>)
+        .attr("x-count", 42)
+        .class(["btn", "", "btn-primary"])
+        .render();
+
+    assert_eq!(
+        "<div hx-post=\"/counter\" x-show x-count=\"42\" class=\"btn btn-primary\"></div>",
+        res
+    );
+}
+
+#[test]
+fn test_fragments_and_conditionals() {
+    let show = false;
+    let res = ul()
+        .child((li().text("a"), li().text("b")))
+        .child(show.then(|| li().text("hidden")))
+        .child(if show {
+            Either::Left(li().text("left"))
+        } else {
+            Either::Right(li().class("r").text("right"))
+        })
+        .render();
+
+    assert_eq!(
+        "<ul><li>a</li><li>b</li><li class=\"r\">right</li></ul>",
+        res
+    );
+}
+
+#[test]
+fn test_heterogeneous_children() {
+    let items: Vec<BoxedRenderable> = vec![p().text("text").boxed(), img().src("/a.png").boxed()];
+    let res = div().child(items).render();
+    assert_eq!("<div><p>text</p><img src=\"/a.png\" /></div>", res);
+}
+
+#[test]
+fn test_attributes_after_children() {
+    let res = div().text("x").id("late").render();
+    assert_eq!("<div id=\"late\">x</div>", res);
+}
+
+#[test]
+fn test_script_js_cannot_break_out() {
+    let res = script()
+        .js("const s = \"</SCRIPT><img src=x onerror=alert(1)>\"; if (a < b && c) {}")
+        .render();
+    assert_eq!(
+        "<script>const s = \"\\x3C/SCRIPT><img src=x onerror=alert(1)>\"; if (a < b && c) {}</script>",
+        res
+    );
+}
+
+#[test]
+fn test_script_json_cannot_break_out() {
+    let res = script()
+        .type_("application/json")
+        .json(r#"{"html":"</script><!-- & >"}"#)
+        .render();
+    assert_eq!(
+        r#"<script type="application/json">{"html":"\u003c/script\u003e\u003c!-- \u0026 \u003e"}</script>"#,
+        res
+    );
+}
+
+#[test]
+fn test_style_css_cannot_break_out() {
+    let res = style().css("a > b { content: \"</style>\" }").render();
+    assert_eq!("<style>a > b { content: \"\\3C /style>\" }</style>", res);
+}
+
+#[test]
+fn test_custom_elements() {
+    let res = custom("my-widget")
+        .attr("size", 3)
+        .child(custom("my-icon"))
+        .child(span())
+        .render();
+    assert_eq!(
+        "<my-widget size=\"3\"><my-icon></my-icon><span></span></my-widget>",
+        res
+    );
+}
+
+#[test]
+#[should_panic(expected = "reserved tag name")]
+fn test_custom_raw_text_tags_are_rejected() {
+    let _ = custom("SCRIPT");
+}
+
+#[test]
+fn test_render_into_reuses_buffer() {
+    let mut out = String::from("<!-- prefix -->");
+    span().text("a").render_into(&mut out);
+    assert_eq!("<!-- prefix --><span>a</span>", out);
+}
+
+#[test]
+fn test_write_to_streams_in_chunks() {
+    struct Counting {
+        out: Vec<u8>,
+        writes: usize,
+    }
+
+    impl std::io::Write for Counting {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.writes += 1;
+            self.out.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let page = || ul().children((0..10_000).map(|i| li().class("item").child(i)));
+    let mut writer = Counting {
+        out: Vec::new(),
+        writes: 0,
+    };
+    page().write_to(&mut writer).unwrap();
+
+    assert!(writer.writes > 1);
+    assert_eq!(page().render().as_bytes(), writer.out);
+}
+
+#[test]
+fn test_aria_booleans_are_strings() {
+    let res = div()
+        .aria("hidden", true)
+        .aria("expanded", false)
+        .aria("label", "Close")
+        .aria("current", None::<&str>)
+        .render();
+    assert_eq!(
+        "<div aria-hidden=\"true\" aria-expanded=\"false\" aria-label=\"Close\"></div>",
+        res
+    );
+}
+
+#[test]
+fn test_empty_token_lists_are_omitted() {
+    let res = link().rel([""]).sizes(vec![" "]).render();
+    assert_eq!("<link />", res);
+}
+
+#[test]
+fn test_control_characters_are_replaced() {
+    let res = p().title("a\u{1}b").child("c\u{0}d\te").render();
+    assert_eq!("<p title=\"a\u{FFFD}b\">c\u{FFFD}d\te</p>", res);
+}
+
+#[test]
+fn test_enum_attributes_accept_strings() {
+    let res = img()
+        .loading(Loading::Lazy)
+        .fetchpriority("future-value")
+        .render();
+    assert_eq!(
+        r#"<img loading="lazy" fetchpriority="future-value" />"#,
+        res
+    );
+}
+
+#[test]
+fn test_class_and_style_are_merged() {
+    let active = true;
+    let res = div()
+        .class("btn")
+        .id("x")
+        .class_when(active, ["active", " primary "])
+        .class_when(false, "hidden")
+        .style("display: flex;")
+        .style([("width", Some(10)), ("color", None)])
+        .class(None::<&str>)
+        .style(("margin", "0 auto"))
+        .render();
+
+    assert_eq!(
+        r#"<div class="btn active primary" id="x" style="display: flex; width: 10; margin: 0 auto"></div>"#,
+        res
+    );
+}
+
+#[test]
+fn test_style_pairs_reject_injection() {
+    let user = "red; background: url(evil)";
+    let res = p()
+        .style([
+            ("color", user),
+            ("x", "a /* b"),
+            ("content", "'a;b"),
+            ("y", "(]"),
+            ("z", "a\\"),
+        ])
+        .text("x")
+        .render();
+    assert_eq!("<p>x</p>", res);
+}
+
+#[test]
+fn test_style_pairs_keep_quoted_values() {
+    let res = p()
+        .style([
+            ("font-family", "'Inter', sans-serif"),
+            ("background", "url(\"a.png\")"),
+            ("content", "\"a;b\""),
+        ])
+        .render();
+    assert_eq!(
+        r#"<p style="font-family: &#39;Inter&#39;, sans-serif; background: url(&quot;a.png&quot;); content: &quot;a;b&quot;"></p>"#,
+        res
+    );
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "attribute `id` set more than once on <div>")]
+fn test_duplicate_attributes_panic_in_debug() {
+    let _ = div().id("a").id("b").render();
+}
+
+#[test]
+fn test_strings_as_children_everywhere() {
+    let res = (
+        title().child("A & B"),
+        select().child(option().value(1).child("One")),
+        p().child(("Hi ", b().child("you"), "! ", 3)),
+    )
+        .render();
+
+    assert_eq!(
+        r#"<title>A &amp; B</title><select><option value="1">One</option></select><p>Hi <b>you</b>! 3</p>"#,
+        res
+    );
+}
+
+#[test]
+fn test_children_helpers() {
+    let tags = ["rust", "html"];
+    let empty: [&str; 0] = [];
+    let res = div()
+        .children_join(tags.map(|t| a().href("#").child(t)), ", ")
+        .child(ul().children_or(empty.map(|t| li().child(t)), li().child("none")))
+        .child_when(tags.len() > 1, || span().child("many"))
+        .child_when(false, || span().child("never"))
+        .render();
+
+    assert_eq!(
+        r##"<div><a href="#">rust</a>, <a href="#">html</a><ul><li>none</li></ul><span>many</span></div>"##,
+        res
+    );
+}
+
+#[test]
+fn test_display_and_capacity() {
+    let node = span().class("x").child("hi");
+    assert_eq!(r#"<span class="x">hi</span>"#, format!("{node}"));
+    assert!(node.render_with_capacity(256).capacity() >= 256);
+}
+
+#[test]
+#[should_panic(expected = "use `.class()`/`.style()`")]
+fn test_plain_class_attr_is_rejected() {
+    let _ = div().attr("Class", "a");
+}
+
+#[test]
+fn test_conditional_attributes_are_not_duplicates() {
+    let res = button()
+        .disabled(false)
+        .disabled(true)
+        .attr("x", None::<&str>)
+        .attr("x", "1")
+        .render();
+    assert_eq!(r#"<button disabled x="1"></button>"#, res);
+}
+
+#[test]
+fn test_text_lists_in_text_only_elements() {
+    let res = option().children_join(["a", "b"], ", ").render();
+    assert_eq!("<option>a, b</option>", res);
+}
+
+#[test]
+fn test_when_or_else_helpers() {
+    let render = |admin: bool| {
+        div()
+            .class("card")
+            .map_when(admin, |n| n.class("admin").data("role", "admin"))
+            .class_when_or_else(admin, "dark", "light")
+            .style_when(admin, "border: 1px solid")
+            .child_when_or_else(admin, || b().child("Admin"), || "User")
+            .render()
+    };
+
+    assert_eq!(
+        r#"<div class="card admin dark" data-role="admin" style="border: 1px solid"><b>Admin</b></div>"#,
+        render(true)
+    );
+    assert_eq!(r#"<div class="card light">User</div>"#, render(false));
+}
+
+#[test]
+fn test_map_when_or_else() {
+    let render = |wide: bool| {
+        div()
+            .map_when_or_else(wide, |n| n.style(("width", 100)), |n| n.id("narrow"))
+            .child("x")
+            .render()
+    };
+
+    assert_eq!(r#"<div style="width: 100">x</div>"#, render(true));
+    assert_eq!(r#"<div id="narrow">x</div>"#, render(false));
 }

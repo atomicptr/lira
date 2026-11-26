@@ -1,18 +1,42 @@
 [package]
 name = "lira"
-version = "0.3.1"
+version = "0.4.0"
 edition = "2024"
 authors = ["Christopher Kaster <me@atomicptr.de>"]
 categories = ["web-programming", "template-engine"]
-description = "No dependency, fast Rust eDSL for writing HTML"
+description = "Fast, safe, batteries-included Rust eDSL for writing HTML."
 keywords = ["html", "web", "dsl", "markup", "template"]
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/atomicptr/lira"
+
+[features]
+axum = ["dep:axum-core", "dep:http"]
+htmx = []
+alpine = []
+
+[dependencies]
+axum-core = { version = "0.5", optional = true }
+http = { version = "1", optional = true }
+
+[package.metadata.docs.rs]
+all-features = true
 
 [[bench]]
 name = "benchmark"
 harness = false
 
 [dev-dependencies]
+axum = { version = "0.8", default-features = false }
 criterion = "0.7.0"
+http-body-util = "0.1"
+tokio = { version = "1", features = ["macros", "rt"] }
+tower = { version = "0.5", features = ["util"] }
+
+[[test]]
+name = "axum"
+required-features = ["axum", "htmx"]
+
+[[test]]
+name = "htmx_alpine"
+required-features = ["htmx", "alpine"]
