@@ -14,6 +14,9 @@ pub mod htmx;
 #[cfg(feature = "alpine")]
 pub mod alpine;
 
+#[cfg(feature = "datastar")]
+pub mod datastar;
+
 #[cfg(feature = "axum")]
 pub mod axum;
 
@@ -24,9 +27,15 @@ pub mod prelude {
     #[cfg(feature = "htmx")]
     pub use crate::htmx::{HxPartial, HxSwap, HxTarget, hx_partial};
 
+    #[cfg(feature = "datastar")]
+    pub use crate::datastar::{ElementNamespace, PatchElements, PatchMode, PatchSignals};
+
     #[cfg(feature = "axum")]
     pub use crate::axum::HtmlResponse;
 
     #[cfg(all(feature = "axum", feature = "htmx"))]
     pub use crate::axum::{HxRequest, HxRequestType, HxResponse};
+
+    #[cfg(all(feature = "axum", feature = "datastar"))]
+    pub use crate::axum::{DatastarRequest, Events, ReadSignals};
 }

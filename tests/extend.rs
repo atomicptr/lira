@@ -1,12 +1,12 @@
 use lira::prelude::*;
 
-trait Datastar: HasAttributes {
-    fn data_on<V: AttrValue>(self, event: &'static str, expr: V) -> Self::With<V> {
-        self.attr(AttrName::prefixed("data-on:", event), expr)
+trait Tracking: HasAttributes {
+    fn track<V: AttrValue>(self, event: &'static str, expr: V) -> Self::With<V> {
+        self.attr(AttrName::prefixed("data-track-", event), expr)
     }
 }
 
-impl<N: HasAttributes> Datastar for N {}
+impl<N: HasAttributes> Tracking for N {}
 
 // A custom element that only accepts text, with its own attribute.
 struct Badge;
@@ -49,15 +49,15 @@ impl AttrValue for Color {
 #[test]
 fn test_user_extensions() {
     let res = div()
-        .data_on("click", "$open = !$open")
+        .track("click", "$open = !$open")
         .attr("data-color", Color(255, 0, 128))
         .child(badge().tone("info").text("new"))
-        .child(img().data_on("load", "$loaded = true"))
+        .child(img().track("load", "$loaded = true"))
         .child(button().command("show-modal"))
         .render();
 
     assert_eq!(
-        r##"<div data-on:click="$open = !$open" data-color="#ff0080"><x-badge tone="info">new</x-badge><img data-on:load="$loaded = true" /><button command="show-modal"></button></div>"##,
+        r##"<div data-track-click="$open = !$open" data-color="#ff0080"><x-badge tone="info">new</x-badge><img data-track-load="$loaded = true" /><button command="show-modal"></button></div>"##,
         res
     );
 }

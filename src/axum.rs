@@ -229,3 +229,129 @@ mod htmx {
         }
     }
 }
+
+#[cfg(feature = "datastar")]
+pub use datastar::{DatastarRequest, Events, ReadSignals, SSE_HEADERS};
+
+#[cfg(feature = "datastar")]
+mod datastar {
+    use std::convert::Infallible;
+    use std::fmt::{Display, Write as _};
+
+    use axum_core::extract::{FromRequest, FromRequestParts, Request};
+    use axum_core::response::{IntoResponse, Response};
+    use http::header::{CACHE_CONTROL, CONTENT_TYPE, HeaderName, HeaderValue};
+    use http::request::Parts;
+    use http::{Method, StatusCode};
+    use serde::de::DeserializeOwned;
+
+    use crate::datastar::{PatchElements, PatchSignals};
+
+    const DATASTAR_REQUEST: HeaderName = HeaderName::from_static("datastar-request");
+    const SIGNALS_PARAM: &str = "datastar";
+
+    pub const SSE_HEADERS: [(HeaderName, HeaderValue); 2] = [
+        (CONTENT_TYPE, HeaderValue::from_static("text/event-stream")),
+        (CACHE_CONTROL, HeaderValue::from_static("no-cache")),
+    ];
+
+    #[derive(Clone, Debug)]
+    pub struct Events<I>(pub I);
+
+    impl<I: IntoIterator<Item: Display>> IntoResponse for Events<I> {
+        fn into_response(self) -> Response {
+            let body = self.0.into_iter().fold(String::new(), |mut body, event| {
+                let _ = write!(body, "{event}");
+                body
+            });
+            (SSE_HEADERS, body).into_response()
+        }
+    }
+
+    impl IntoResponse for PatchElements {
+        fn into_response(self) -> Response {
+            Events([self]).into_response()
+        }
+    }
+
+    impl IntoResponse for PatchSignals {
+        fn into_response(self) -> Response {
+            Events([self]).into_response()
+        }
+    }
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub struct DatastarRequest {
+        pub is_datastar: bool,
+    }
+
+    impl<S: Send + Sync> FromRequestParts<S> for DatastarRequest {
+        type Rejection = Infallible;
+
+        async fn from_request_parts(
+            parts: &mut Parts,
+            _state: &S,
+        ) -> Result<Self, Self::Rejection> {
+            Ok(Self {
+                is_datastar: parts
+                    .headers
+                    .get(DATASTAR_REQUEST)
+                    .is_some_and(|v| v == "true"),
+            })
+        }
+    }
+
+    /// Signals sent by a Datastar request: the `datastar` query parameter for
+    /// GET/DELETE, otherwise the JSON body. A missing parameter reads as `null`,
+    /// so `ReadSignals<Option<T>>` yields `None`.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct ReadSignals<T>(pub T);
+
+    fn percent_decode(src: &str) -> Option<String> {
+        let mut out = Vec::with_capacity(src.len());
+        let mut bytes = src.bytes();
+        while let Some(b) = bytes.next() {
+            out.push(match b {
+                b'+' => b' ',
+                b'%' => {
+                    let mut hex = || char::from(bytes.next()?).to_digit(16);
+                    u8::try_from(hex()? * 16 + hex()?).ok()?
+                }
+                b => b,
+            });
+        }
+        String::from_utf8(out).ok()
+    }
+
+    fn query_signals(query: &str) -> Option<Option<String>> {
+        query
+            .split('&')
+            .find_map(|pair| pair.strip_prefix(SIGNALS_PARAM)?.strip_prefix('='))
+            .map(percent_decode)
+    }
+
+    fn bad_request(message: impl Display) -> Response {
+        (StatusCode::BAD_REQUEST, message.to_string()).into_response()
+    }
+
+    impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for ReadSignals<T> {
+        type Rejection = Response;
+
+        async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+            let signals = if matches!(*req.method(), Method::GET | Method::DELETE) {
+                match req.uri().query().and_then(query_signals) {
+                    None => serde_json::from_str("null"),
+                    Some(Some(json)) => serde_json::from_str(&json),
+                    Some(None) => return Err(bad_request("invalid `datastar` query parameter")),
+                }
+            } else {
+                let body = String::from_request(req, state)
+                    .await
+                    .map_err(IntoResponse::into_response)?;
+                serde_json::from_str(&body)
+            };
+
+            signals.map(Self).map_err(bad_request)
+        }
+    }
+}

@@ -35,20 +35,21 @@ assert!(html.starts_with("<!DOCTYPE html>"));
 |----------|----------------------------------------------------------|
 | `htmx`   | `hx_*` attributes (htmx 4)                               |
 | `alpine` | `x_*` attributes (Alpine.js 3)                           |
-| `axum`   | `IntoResponse`, with `htmx` also `HxRequest`/`HxResponse` |
+| `datastar` | `data_*` attributes and SSE events (Datastar 1.0), pulls in `serde` |
+| `axum`   | `IntoResponse`, with `htmx` also `HxRequest`/`HxResponse`, with `datastar` also SSE responses, `DatastarRequest`/typed `ReadSignals<T>` |
 
 ## Extending
 
 ```rust
 use lira::prelude::*;
 
-trait Datastar: HasAttributes {
-    fn data_on(self, event: &'static str, expr: &'static str) -> Self::With<&'static str> {
-        self.attr(AttrName::prefixed("data-on:", event), expr)
+trait Tracking: HasAttributes {
+    fn track(self, event: &'static str, expr: &'static str) -> Self::With<&'static str> {
+        self.attr(AttrName::prefixed("data-track-", event), expr)
     }
 }
 
-impl<N: HasAttributes> Datastar for N {}
+impl<N: HasAttributes> Tracking for N {}
 
 struct Badge;
 
@@ -56,8 +57,8 @@ impl Tag for Badge {
     type Content = TextContent;
 }
 
-let badge = Node::<Badge>::new("x-badge").data_on("click", "$count++").child("new");
-assert_eq!(badge.render(), r#"<x-badge data-on:click="$count++">new</x-badge>"#);
+let badge = Node::<Badge>::new("x-badge").track("click", "$count++").child("new");
+assert_eq!(badge.render(), r#"<x-badge data-track-click="$count++">new</x-badge>"#);
 ```
 
 ## License
